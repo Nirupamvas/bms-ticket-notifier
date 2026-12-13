@@ -19,7 +19,7 @@ jobs:
         run: |
           python - <<'PY'
           from playwright.sync_api import sync_playwright, TimeoutError
-          url = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396/20261218"
+          url = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396/20261217"
           with sync_playwright() as p:
               browser = p.firefox.launch()
               try:
@@ -33,6 +33,8 @@ jobs:
                   print("Navigation HTTP status:", status)
                   if status is None or status >= 400:
                       raise SystemExit("Navigation failed; stopping without retries.")
+                  print("Requested URL:", url)
+                  print("Initial URL:", page.url)
                   print("Page title:", page.title())
                   try:
                       page.get_by_text("Prasads Multiplex", exact=False).first.wait_for(timeout=25000)
@@ -43,6 +45,8 @@ jobs:
                       raise SystemExit("Possible access restriction; stopping.")
                   for term in ("avengers", "doomsday", "prasads multiplex", "pcx", "hdr by barco"):
                       print(f"{term}: {'present' if term in body else 'not found'}")
+                  print("Final URL:", page.url)
+                  print("Date selection evidence:", page.locator("[aria-selected=true], [aria-current], [data-selected=true], [data-state=active]").evaluate_all("(els) => els.slice(0,30).map(e => ({text:e.innerText,html:e.outerHTML.slice(0,600)}))"))
                   print("Rendered page excerpt (public text only):")
                   print(body[:6000])
                   print("Diagnostic only: text matches do not establish ticket availability.")
