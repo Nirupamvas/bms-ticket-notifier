@@ -108,7 +108,7 @@ def parse_bms_url(url):
     result = {"event_code": None, "date_code": None, "region_slug": None}
     for p in parts:
         if re.match(r"^ET\d{8,}$", p, re.IGNORECASE):
-            result["event_code"] = p
+            result["event_code"] = p.upper()
         elif re.match(r"^\d{8}$", p):
             result["date_code"] = p
     if "movies" in parts:
@@ -405,7 +405,7 @@ def send_email(subject, changes, shows, movie_info):
 
     if not api_key or not to:
         print("  ⚠️  Skipping email — RESEND_API_KEY or RESEND_TO_EMAIL not set.")
-        return
+        sys.exit(1)
 
     now_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
     movie_name = movie_info.get("name", "Movie")
@@ -537,6 +537,10 @@ def main():
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[{now_str}] BMS Ticket Checker — CI mode")
 
+    if "--test-email" in sys.argv:
+        send_email("BMS Notifier - Test email", ["Email configuration test only; ticket availability has not been checked."], [], {"name": "Avengers: Doomsday"})
+        return
+
     # Parse config
     parsed = parse_bms_url(CONFIG["url"])
     event_code = parsed["event_code"]
@@ -572,8 +576,8 @@ def main():
         data = fetch_bms(event_code, dc, region_code,
                          region_slug_r, lat, lon, geohash)
         if not data:
-            print(f"  ⚠️  No data for date {dc or '(default)'}")
-            continue
+            print(f"  ❌ Fetch failed for date {dc or '(default)'}; preserving previous state.")
+            sys.exit(1)
 
         if movie_info["name"] == "Unknown":
             movie_info = parse_movie_info(data)
@@ -582,8 +586,7 @@ def main():
         all_shows.extend(parse_shows(data))
 
     if not all_shows:
-        print("  ❌ No showtimes found.")
-        sys.exit(0)
+        print("  No showtimes currently returned by BookMyShow.")
 
     print(f"  🎬 {movie_info['name']}  {movie_info['language']}")
 
@@ -607,8 +610,6 @@ def main():
     else:
         changes = ["Initial monitor run — current matching showtimes are listed below."]
 
-    save_state(new_state)
-
     if changes:
         print(f"\n  ⚡ {len(changes)} change(s) detected:")
         for c in changes:
@@ -619,6 +620,8 @@ def main():
         )
     else:
         print("  ✅ No changes since last check.")
+
+    save_state(new_state)
 
     # Print current status
     print(f"\n  Current status ({len(filtered)} shows):")
