@@ -4,7 +4,12 @@ on:
   schedule:
     # Every 30 minutes
     - cron: '*/30 * * * *'
-  workflow_dispatch:  # Manual trigger button
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: 'Send a test email without checking tickets'
+        type: boolean
+        default: false
 
 jobs:
   check-tickets:
@@ -35,9 +40,15 @@ jobs:
           BMS_THEATRE: Prasads Multiplex
           BMS_SCREEN: PCX HDR by BARCO
           BMS_TIME: ${{ vars.BMS_TIME }}
-        run: uv run main.py
+        run: |
+          if [ "${{ inputs.test_email }}" = "true" ]; then
+            uv run main.py --test-email
+          else
+            uv run main.py
+          fi
 
       - name: Commit updated state
+        if: ${{ !inputs.test_email }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
