@@ -5,11 +5,28 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
-from main import send_email
+import requests
 
 BASE = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396"
 STATE = Path("bms_firefox_state.json")
-DATES = os.getenv("BMS_DATES", "").strip() or ",".join(f"202612{d}" for d in range(18,25))
+DATES = ",".join(f"202612{d}" for d in range(17,25))
+
+def send_alert(changes):
+    now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %I:%M %p IST")
+    rows = []
+    plain = ["Avengers: Doomsday | Prasads Multiplex | PCX HDR by BARCO", now, ""]
+    for date, time in changes:
+        label = datetime.strptime(date, "%Y%m%d").strftime("%a, %d %b %Y")
+        url = f"{BASE}/{date}"
+        rows.append(f'<tr><td style="padding:12px">{label}</td><td style="padding:12px"><b>{time.upper()}</b></td><td style="padding:12px"><a href="{url}">BookMyShow</a></td></tr>')
+        plain.append(f"{label} | {time.upper()} | {url}")
+    note = "Newly listed showtimes before 5 PM IST. Seat availability is not verified."
+    plain.append(note)
+    html = f'<div style="font-family:Arial,sans-serif;max-width:640px"><h2>Avengers: Doomsday</h2><p>Prasads Multiplex, Hyderabad<br>PCX HDR by BARCO</p><h3>{len(changes)} new showtime(s) before 5 PM</h3><p>{now}</p><table style="border-collapse:collapse;width:100%"><tr style="background:#eee"><th>Date</th><th>Showtime (IST)</th><th>Booking</th></tr>{"".join(rows)}</table><p>{note}</p></div>'
+    response = requests.post("https://api.resend.com/emails", headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"]}, json={"from": os.getenv("RESEND_FROM_EMAIL") or "onboarding@resend.dev", "to": [os.environ["RESEND_TO_EMAIL"]], "subject": f"Avengers: Doomsday | {len(changes)} new PCX shows before 5 PM", "html": html, "text": "\n".join(plain)}, timeout=20)
+    response.raise_for_status()
+    print("Email sent successfully.")
+
 
 def main():
     today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y%m%d")
@@ -29,6 +46,9 @@ def main():
                 page = browser.new_page()
                 try:
                     response = page.goto(f"{BASE}/{date}", wait_until="domcontentloaded", timeout=45000)
+                    if response and response.status in (404, 410):
+                        print(date, "date page not found; preserving state")
+                        continue
                     if not response or response.status >= 400:
                         print(date, "Navigation failed; stopping further page checks without retry.", flush=True)
                         break
@@ -52,9 +72,11 @@ def main():
                         continue
                     checked += 1
                     print(date, times)
+                    times = [t for t in times if datetime.strptime(t.upper(), "%I:%M %p").hour < 17]
+                    times.sort(key=lambda t: datetime.strptime(t.upper(), "%I:%M %p"))
                     for time in times:
                         if time not in old.get(date, []):
-                            changes.append(f"{date}: {time.upper()} — PCX HDR by BARCO, Prasads Multiplex (listed; seat availability unverified). {BASE}/{date}")
+                            changes.append((date, time))
                     new[date] = sorted(set(old.get(date, []) + times))
                 finally:
                     page.close()
@@ -63,7 +85,7 @@ def main():
     if not checked:
         raise SystemExit("No verified showtime sections; state unchanged.")
     if changes:
-        send_email("Avengers: Doomsday — newly detected showtimes", changes, [], {"name": "Avengers: Doomsday"})
+        send_alert(changes)
     else:
         print("No new showtimes.")
     STATE.write_text(json.dumps(new, indent=2, sort_keys=True) + "\n")
