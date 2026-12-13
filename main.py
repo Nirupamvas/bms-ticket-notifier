@@ -22,10 +22,11 @@ import requests
 CONFIG = {
     "url": os.getenv(
         "BMS_URL",
-        "https://in.bookmyshow.com/movies/chennai/dhurandhar-the-revenge/buytickets/ET00478890"
+        "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396"
     ),
-    "dates": os.getenv("BMS_DATES", ""),          # comma-separated YYYYMMDD, empty = from URL
-    "theatre": os.getenv("BMS_THEATRE", ""),       # substring filter, empty = all
+    "dates": os.getenv("BMS_DATES", ""),          # comma-separated YYYYMMDD; empty = auto-detect
+    "theatre": os.getenv("BMS_THEATRE", "Prasads Multiplex"),
+    "screen": os.getenv("BMS_SCREEN", "PCX HDR by BARCO"),
     "time_period": os.getenv("BMS_TIME", ""),      # e.g. "evening,night", empty = all
 }
 
@@ -266,12 +267,14 @@ def parse_shows(data):
 # ──────────────────────────────────────────────────────────────────────
 # FILTERING
 # ──────────────────────────────────────────────────────────────────────
-def filter_shows(shows, theatre_filter, time_periods, date_codes):
+def filter_shows(shows, theatre_filter, time_periods, date_codes, screen_filter=""):
     result = []
     kws = [k.strip().lower() for k in theatre_filter.split(",")
            if k.strip()] if theatre_filter else []
     periods = [p.strip().lower() for p in time_periods.split(",")
                if p.strip()] if time_periods else []
+    screen_terms = [p.strip().lower() for p in screen_filter.split(",")
+                   if p.strip()] if screen_filter else []
     dates_set = set(d.strip() for d in date_codes.split(",")
                     if d.strip()) if date_codes else set()
 
@@ -280,6 +283,12 @@ def filter_shows(shows, theatre_filter, time_periods, date_codes):
         if kws:
             name_lower = s.venue_name.lower()
             if not any(k in name_lower for k in kws):
+                continue
+
+        # Screen / format filter (e.g. PCX HDR by BARCO)
+        if screen_terms:
+            screen_lower = (s.screen_attr or "").lower()
+            if not any(term in screen_lower for term in screen_terms):
                 continue
 
         # Date filter
@@ -584,6 +593,7 @@ def main():
         CONFIG["theatre"],
         CONFIG["time_period"],
         CONFIG["dates"],
+        CONFIG["screen"],
     )
     print(f"  📊 {len(filtered)} showtime(s) after filters")
 
@@ -594,6 +604,8 @@ def main():
     changes = []
     if old_state:
         changes = detect_changes(old_state, new_state)
+    else:
+        changes = ["Initial monitor run — current matching showtimes are listed below."]
 
     save_state(new_state)
 
