@@ -85,6 +85,12 @@ def main():
                         break
                     page.wait_for_timeout(3000)
                     body = page.locator("body").inner_text(timeout=15000).lower()
+                    actual_date = page.url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+                    print(date, "Final URL:", page.url, flush=True)
+                    if actual_date != date:
+                        print(date, "Date mismatch; ignoring redirected showtimes.", flush=True)
+                        incomplete.append(date)
+                        continue
                     if any(x in body for x in ("access denied", "verify you are human", "captcha", "request blocked", "forbidden")):
                         print(date, "Possible access restriction; stopping further page checks.", flush=True)
                         incomplete.append(date)
