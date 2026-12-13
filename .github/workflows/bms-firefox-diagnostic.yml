@@ -24,6 +24,10 @@ jobs:
               browser = p.firefox.launch()
               try:
                   page = browser.new_page()
+                  def report_response(response):
+                      if "showtimes-by-event" in response.url:
+                          print("Browser showtime response:", response.status)
+                  page.on("response", report_response)
                   response = page.goto(url, wait_until="domcontentloaded", timeout=45000)
                   status = response.status if response else None
                   print("Navigation HTTP status:", status)
@@ -31,7 +35,7 @@ jobs:
                       raise SystemExit("Navigation failed; stopping without retries.")
                   print("Page title:", page.title())
                   try:
-                      page.get_by_text("Prasads Multiplex", exact=False).first.wait_for(timeout=10000)
+                      page.get_by_text("Prasads Multiplex", exact=False).first.wait_for(timeout=25000)
                   except TimeoutError:
                       pass
                   body = page.locator("body").inner_text(timeout=10000).lower()
@@ -39,6 +43,8 @@ jobs:
                       raise SystemExit("Possible access restriction; stopping.")
                   for term in ("avengers", "doomsday", "prasads multiplex", "pcx", "hdr by barco"):
                       print(f"{term}: {'present' if term in body else 'not found'}")
+                  print("Rendered page excerpt (public text only):")
+                  print(body[:6000])
                   print("Diagnostic only: text matches do not establish ticket availability.")
               finally:
                   browser.close()
