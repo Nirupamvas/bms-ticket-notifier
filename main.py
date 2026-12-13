@@ -107,7 +107,7 @@ def parse_bms_url(url):
     parts = path.split("/")
     result = {"event_code": None, "date_code": None, "region_slug": None}
     for p in parts:
-        if re.match(r"^ET\d{8,}$", p):
+        if re.match(r"^ET\d{8,}$", p, re.IGNORECASE):
             result["event_code"] = p
         elif re.match(r"^\d{8}$", p):
             result["date_code"] = p
