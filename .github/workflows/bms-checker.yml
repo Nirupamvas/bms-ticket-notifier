@@ -30,9 +30,10 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_TO_EMAIL: ${{ secrets.RESEND_TO_EMAIL }}
           RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
-          BMS_URL: ${{ vars.BMS_URL }}
+          BMS_URL: https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396
           BMS_DATES: ${{ vars.BMS_DATES }}
-          BMS_THEATRE: ${{ vars.BMS_THEATRE }}
+          BMS_THEATRE: Prasads Multiplex
+          BMS_SCREEN: PCX HDR by BARCO
           BMS_TIME: ${{ vars.BMS_TIME }}
         run: uv run main.py
 
