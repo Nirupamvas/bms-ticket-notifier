@@ -30,11 +30,13 @@ def main():
                 try:
                     response = page.goto(f"{BASE}/{date}", wait_until="domcontentloaded", timeout=45000)
                     if not response or response.status >= 400:
-                        raise SystemExit("Navigation failed; stopping without retry.")
+                        print(date, "Navigation failed; stopping further page checks without retry.", flush=True)
+                        break
                     page.wait_for_timeout(3000)
                     body = page.locator("body").inner_text(timeout=15000).lower()
                     if any(x in body for x in ("access denied", "verify you are human", "captcha", "request blocked", "forbidden")):
-                        raise SystemExit("Possible access restriction; stopping.")
+                        print(date, "Possible access restriction; stopping further page checks.", flush=True)
+                        break
                     # Only use the verified theatre section, not footer mentions.
                     match = re.search(r"(?m)^prasads multiplex: hyderabad\s*$", body)
                     if not match:
