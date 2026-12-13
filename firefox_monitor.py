@@ -12,18 +12,37 @@ BASE = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barc
 STATE = Path("bms_firefox_state.json")
 DATES = ",".join(f"202612{d}" for d in range(17,25))
 
-def send_alert(changes):
+def send_alert(changes, current):
     now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %I:%M %p IST")
     rows = []
-    plain = ["Avengers: Doomsday | Prasads Multiplex | PCX HDR by BARCO", now, ""]
+    bullets = []
+    plain = ["BMS Alert: Avengers: Doomsday", now, "", "Changes Detected:"]
     for date, time in changes:
         label = datetime.strptime(date, "%Y%m%d").strftime("%a, %d %b %Y")
         url = f"{BASE}/{date}"
-        rows.append(f'<tr><td style="padding:12px">{label}</td><td style="padding:12px"><b>{time.upper()}</b></td><td style="padding:12px"><a href="{url}">BookMyShow</a></td></tr>')
+        bullets.append(f"<li>NEW: {label} — {time.upper()}</li>")
         plain.append(f"{label} | {time.upper()} | {url}")
     note = "Newly listed showtimes before 5 PM IST. Seat availability is not verified."
     plain.append(note)
-    html = f'<div style="font-family:Arial,sans-serif;max-width:640px"><h2>Avengers: Doomsday</h2><p>Prasads Multiplex, Hyderabad<br>PCX HDR by BARCO</p><h3>{len(changes)} new showtime(s) before 5 PM</h3><p>{now}</p><table style="border-collapse:collapse;width:100%"><tr style="background:#eee"><th>Date</th><th>Showtime (IST)</th><th>Booking</th></tr>{"".join(rows)}</table><p>{note}</p></div>'
+    plain.extend(["", "Current Showtimes:", "Prasads Multiplex, Hyderabad | PCX HDR by BARCO"])
+    for date, time in current:
+        label = datetime.strptime(date, "%Y%m%d").strftime("%a, %d %b %Y")
+        url = f"{BASE}/{date}"
+        rows.append(f'<tr><td style="padding:8px;border-bottom:1px solid #ddd">{label}</td><td style="padding:8px;border-bottom:1px solid #ddd">{time.upper()}</td><td style="padding:8px;border-bottom:1px solid #ddd"><a href="{url}">BookMyShow</a></td></tr>')
+        plain.append(f"{label} | {time.upper()} | {url}")
+    plain.append("This is an automated alert from BMS Ticket Notifier.")
+    html = f"""<!doctype html><html><body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#333;background:#fff">
+    <h2 style="margin:0 0 4px;font-size:18px;color:#111">BMS Alert: Avengers: Doomsday</h2>
+    <p style="margin:0 0 20px;font-size:13px;color:#666">{now}</p>
+    <hr style="border:none;border-top:1px solid #ddd;margin:0 0 20px">
+    <h3 style="font-size:15px;margin:0 0 8px">Changes Detected</h3>
+    <ul style="padding-left:20px;line-height:1.6">{"".join(bullets)}</ul>
+    <h3 style="font-size:15px;margin:20px 0 8px">Current Showtimes</h3>
+    <p><b>Prasads Multiplex, Hyderabad</b><br>PCX HDR by BARCO</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#f5f5f5;text-align:left"><th style="padding:8px">Date</th><th>Time (IST)</th><th>Booking</th></tr>{"".join(rows)}</table>
+    <p style="font-size:12px;color:#666">{note} Only dates verified in this run are shown.</p>
+    <p style="margin:24px 0 0;font-size:12px;color:#999">This is an automated alert from BMS Ticket Notifier.</p>
+    </body></html>"""
     response = requests.post("https://api.resend.com/emails", headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"], "Idempotency-Key": "bms-" + hashlib.sha256(json.dumps(changes).encode()).hexdigest()}, json={"from": os.getenv("RESEND_FROM_EMAIL") or "onboarding@resend.dev", "to": [os.environ["RESEND_TO_EMAIL"]], "subject": f"Avengers: Doomsday | {len(changes)} new PCX shows before 5 PM", "html": html, "text": "\n".join(plain)}, timeout=20)
     response.raise_for_status()
     print("Email sent successfully.")
@@ -38,6 +57,7 @@ def main():
     old = json.loads(STATE.read_text()) if STATE.exists() else {}
     new = dict(old)
     changes = []
+    current = []
     checked = 0
     incomplete = []
     with sync_playwright() as p:
@@ -92,6 +112,7 @@ def main():
                     print(date, "Eligible before 5 PM:", times, flush=True)
                     times.sort(key=lambda t: datetime.strptime(t.upper(), "%I:%M %p"))
                     for time in times:
+                        current.append((date, time))
                         if time not in old.get(date, []):
                             changes.append((date, time))
                     new[date] = sorted(set(old.get(date, []) + times))
@@ -109,7 +130,7 @@ def main():
     if not checked:
         raise SystemExit("No verified showtime sections; state unchanged.")
     if changes:
-        send_alert(changes)
+        send_alert(changes, current)
     else:
         print("No new showtimes.")
     temporary = STATE.with_suffix(".tmp")
