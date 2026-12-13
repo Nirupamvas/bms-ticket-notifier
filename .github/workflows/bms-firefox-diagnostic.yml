@@ -19,7 +19,7 @@ jobs:
         run: |
           python - <<'PY'
           from playwright.sync_api import sync_playwright, TimeoutError
-          url = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396"
+          url = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396/20261218"
           with sync_playwright() as p:
               browser = p.firefox.launch()
               try:
