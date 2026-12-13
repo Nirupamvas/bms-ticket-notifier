@@ -1,0 +1,45 @@
+name: BMS Firefox Diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Firefox
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps firefox
+      - name: Check public booking page
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, TimeoutError
+          url = "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday-hdr-by-barco-hyderabad/buytickets/et00526396"
+          with sync_playwright() as p:
+              browser = p.firefox.launch()
+              try:
+                  page = browser.new_page()
+                  response = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                  status = response.status if response else None
+                  print("Navigation HTTP status:", status)
+                  if status is None or status >= 400:
+                      raise SystemExit("Navigation failed; stopping without retries.")
+                  print("Page title:", page.title())
+                  try:
+                      page.get_by_text("Prasads Multiplex", exact=False).first.wait_for(timeout=10000)
+                  except TimeoutError:
+                      pass
+                  body = page.locator("body").inner_text(timeout=10000).lower()
+                  if any(x in body for x in ("access denied", "verify you are human", "captcha", "request blocked", "forbidden")):
+                      raise SystemExit("Possible access restriction; stopping.")
+                  for term in ("avengers", "doomsday", "prasads multiplex", "pcx", "hdr by barco"):
+                      print(f"{term}: {'present' if term in body else 'not found'}")
+                  print("Diagnostic only: text matches do not establish ticket availability.")
+              finally:
+                  browser.close()
+          PY
