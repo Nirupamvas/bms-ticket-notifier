@@ -2,8 +2,8 @@ name: BMS Ticket Checker
 
 on:
   schedule:
-    # Every 30 minutes
-    - cron: '*/30 * * * *'
+    # Every 10 minutes, offset from the hour
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
     inputs:
       test_email:
