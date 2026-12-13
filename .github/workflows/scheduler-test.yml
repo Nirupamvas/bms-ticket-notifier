@@ -1,0 +1,19 @@
+name: Scheduler Health Test
+
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report scheduler heartbeat
+        run: |
+          echo "Trigger: $GITHUB_EVENT_NAME"
+          TZ=Asia/Kolkata date
